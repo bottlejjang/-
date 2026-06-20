@@ -176,6 +176,16 @@
             color: #4a5568;
         }
 
+        /* 보유 대출 전용 서브 타이틀 스타일 */
+        .loan-sub-title {
+            font-size: 15px;
+            font-weight: 700;
+            color: #2b6cb0;
+            margin-top: 10px;
+            border-left: 3px solid var(--point-blue);
+            padding-left: 8px;
+        }
+
         /* 분석하기 버튼 */
         .submit-container {
             padding: 40px 0 20px 0;
@@ -470,39 +480,45 @@
 
     <div class="form-section">
         <div class="question-title">12. 다른 보유 대출 정보를 입력해 주세요.</div>
-        <div class="question-desc">보유 중인 기타 대출 정보가 없으면 금액란에 0을 입력해 주세요.</div>
+        <div class="question-desc">보유 중인 기타 대출 정보가 없으면 공란으로 두시면 됩니다.</div>
         
         <div class="multi-input-container">
+            <div class="loan-sub-title">일반대출 정보</div>
             <div class="multi-input-row">
-                <label>대출 종류</label>
-                <div class="radio-inline-group">
-                    <label class="radio-label" style="padding: 8px 12px;">
-                        <input type="radio" name="loan_kind" value="일반대출" checked onchange="changeLoanKind('일반대출')"><span>일반대출</span>
-                    </label>
-                    <label class="radio-label" style="padding: 8px 12px;">
-                        <input type="radio" name="loan_kind" value="마이너스통장" onchange="changeLoanKind('마이너스통장')"><span>마이너스통장</span>
-                    </label>
-                </div>
-            </div>
-            <div class="multi-input-row">
-                <label id="label_other_amt">대출 금액(잔액)</label>
+                <label>대출 금액(잔액)</label>
                 <div class="input-wrapper">
-                    <input type="number" class="styled-input" id="input_other_amt" placeholder="0" step="0.1" oninput="updateNumericInput('other_amt', this.value)">
+                    <input type="number" class="styled-input" id="input_general_amt" placeholder="0" step="0.1" oninput="updateNumericInput('generalLoanAmt', this.value)">
                     <span class="input-unit">억원</span>
                 </div>
             </div>
             <div class="multi-input-row">
                 <label>대출 금리</label>
                 <div class="input-wrapper">
-                    <input type="number" class="styled-input" id="input_other_rate" placeholder="0" step="0.1" oninput="updateNumericInput('other_rate', this.value)">
+                    <input type="number" class="styled-input" id="input_general_rate" placeholder="0" step="0.1" oninput="updateNumericInput('generalLoanRate', this.value)">
                     <span class="input-unit">%</span>
                 </div>
             </div>
-            <div class="multi-input-row" id="row_other_term">
+            <div class="multi-input-row">
                 <label>남은 상환기간</label>
                 <div class="input-wrapper">
-                    <input type="number" class="styled-input" id="input_other_term" placeholder="0" oninput="updateNumericInput('other_term', this.value)">
+                    <input type="number" class="styled-input" id="input_general_term" placeholder="0" oninput="updateNumericInput('generalLoanTerm', this.value)">
                     <span class="input-unit">년</span>
+                </div>
+            </div>
+
+            <div class="loan-sub-title">마이너스통장 정보</div>
+            <div class="multi-input-row">
+                <label>대출 사용금액(또는 한도금액)</label>
+                <div class="input-wrapper">
+                    <input type="number" class="styled-input" id="input_minus_amt" placeholder="0" step="0.1" oninput="updateNumericInput('minusLoanAmt', this.value)">
+                    <span class="input-unit">억원</span>
+                </div>
+            </div>
+            <div class="multi-input-row">
+                <label>대출 금리</label>
+                <div class="input-wrapper">
+                    <input type="number" class="styled-input" id="input_minus_rate" placeholder="0" step="0.1" oninput="updateNumericInput('minusLoanRate', this.value)">
+                    <span class="input-unit">%</span>
                 </div>
             </div>
         </div>
@@ -531,10 +547,11 @@
         income: null,
         assets: null,
         price: null,
-        loan_kind: '일반대출',
-        other_amt: null,
-        other_rate: null,
-        other_term: null
+        generalLoanAmt: null,
+        generalLoanRate: null,
+        generalLoanTerm: null,
+        minusLoanAmt: null,
+        minusLoanRate: null
     };
 
     let surveyData = {
@@ -543,7 +560,7 @@
             validProductsList: [], 
             currentSelectedTerm: 30, 
             existingAnnualRepayment: 0,
-            displayExistingAnnualRepayment: 0 // 화면 표시용 보유 대출 연 상환액 변수 추가
+            displayExistingAnnualRepayment: 0 
         }
     };
 
@@ -654,24 +671,6 @@
         validateForm();
     }
 
-    function changeLoanKind(kind) {
-        surveyData.answers.loan_kind = kind;
-        const lblAmt = document.getElementById('label_other_amt');
-        const rowTerm = document.getElementById('row_other_term');
-        const termInput = document.getElementById('input_other_term');
-
-        if (kind === '마이너스통장') {
-            lblAmt.innerText = "대출 한도금액";
-            rowTerm.style.display = "none";
-            surveyData.answers.other_term = 5;
-        } else {
-            lblAmt.innerText = "대출 금액(잔액)";
-            rowTerm.style.display = "flex";
-            surveyData.answers.other_term = termInput.value !== '' ? parseInt(termInput.value) : null;
-        }
-        validateForm();
-    }
-
     function validateForm() {
         const ans = surveyData.answers;
         let isValid = true;
@@ -688,17 +687,16 @@
         if (ans.assets === null) isValid = false;
         if (ans.price === null || ans.price <= 0) isValid = false;
 
-        // 보유대출 미입력 자동 예외 허용 필터링 (모두 누락 혹은 0 입력 시 통과)
-        const isOtherAmtEmpty = (ans.other_amt === null || ans.other_amt === 0);
-        const isOtherRateEmpty = (ans.other_rate === null || ans.other_rate === 0);
-        const isOtherTermEmpty = (ans.other_term === null || ans.other_term === 0);
-
-        if (isOtherAmtEmpty && isOtherRateEmpty && (ans.loan_kind === '마이너스통장' || isOtherTermEmpty)) {
-            // 보유대출 없음으로 간주하여 통과 가능하게 처리
-        } else {
-            if (ans.other_amt === null || ans.other_rate === null) {
+        // 일반대출 검증 (금액 입력 시 금리, 기간 필수)
+        if (ans.generalLoanAmt > 0) {
+            if (ans.generalLoanRate === null || ans.generalLoanTerm === null || ans.generalLoanTerm <= 0) {
                 isValid = false;
-            } else if (ans.loan_kind === '일반대출' && ans.other_amt > 0 && ans.other_term === null) {
+            }
+        }
+
+        // 마이너스통장 검증 (금액 입력 시 금리 필수)
+        if (ans.minusLoanAmt > 0) {
+            if (ans.minusLoanRate === null) {
                 isValid = false;
             }
         }
@@ -721,14 +719,50 @@
         return monthlyRepayment * 12;
     }
 
+    // 시중은행 대출 가능 금액을 별도로 연산하는 헬퍼 함수 (비교용 데이터 추출용)
+    function calculateCommercialLimitOnly(currentTerm) {
+        const ans = surveyData.answers;
+        const processedIncome = (ans.income || 0) * 10000;
+        const isReg = (ans.region_type === '규제');
+        
+        let maxLoanByPriceLimit = Infinity;
+        if (isReg) {
+            maxLoanByPriceLimit = 6.0;
+            if (ans.price > 15.0 && ans.price <= 25.0) maxLoanByPriceLimit = 4.0;
+            else if (ans.price > 25.0) maxLoanByPriceLimit = 2.0;
+        }
+
+        let commLtvPercent = 70;
+        if (ans.home_ownership === '생애최초') {
+            commLtvPercent = isReg ? 70 : 80;
+        } else if (ans.home_ownership === '일시적 2주택' || ans.home_ownership === '무주택(과거 주택 보유이력o)') {
+            commLtvPercent = isReg ? 50 : 70;
+        } else if (ans.home_ownership === '1주택 이상 보유') {
+            commLtvPercent = isReg ? 30 : 60; 
+        }
+
+        const commMaxLoanByLtv = ans.price * (commLtvPercent / 100);
+        const pRate = rateTable.commercial.getRate(processedIncome, isReg, currentTerm);
+        
+        const userIncomeInWon = processedIncome * 10000;
+        const maxAllowedDsrAnnualRepayment = Math.max(0, (userIncomeInWon * 0.4) - surveyData.calculated.existingAnnualRepayment);
+        
+        let dsrLimit = 0;
+        const mRate = pRate / 12 / 100;
+        const mMonths = currentTerm * 12;
+        if (maxAllowedDsrAnnualRepayment > 0 && mRate > 0) {
+            dsrLimit = ((maxAllowedDsrAnnualRepayment / 12) * (Math.pow(1 + mRate, mMonths) - 1)) / (mRate * Math.pow(1 + mRate, mMonths)) / 100000000;
+        }
+        
+        return Math.min(dsrLimit, commMaxLoanByLtv, maxLoanByPriceLimit);
+    }
+
     function updateLiveRepayment(years) {
         surveyData.calculated.currentSelectedTerm = years;
         
         const ans = surveyData.answers;
         const isDual = (ans.is_dual_income === '맞벌이');
         const isReg = (ans.region_type === '규제');
-
-        // 내부 수식 처리를 위한 억원 -> 만원 스케일 업 전처리 변수 생성
         const processedIncome = ans.income * 10000;
 
         surveyData.calculated.validProductsList.forEach(p => {
@@ -770,7 +804,6 @@
         const ans = surveyData.answers;
         const outputDiv = document.getElementById('calculator-output');
         
-        // 정책대출 미적격 시 폴백 처리 
         if (ans.loan_type === '기금' && products.length === 0) {
             outputDiv.innerHTML = `
                 <div class="fallback-card">
@@ -809,11 +842,25 @@
                 <div style="background-color:#ffffff; border:1px solid var(--result-border); padding:16px; text-align:center; margin:14px 0;">
                     <div style="font-size:14px; color:#4a5568;">최대 예상 대출 가능 금액</div>
                     <div class="result-highlight">약 ${bestProd.finalLimit억원.toFixed(1)}억 원 이내</div>
+        `;
+
+        // 정책대출인 경우에만 시중은행 대출 한도 비교 가이드라인 문구 출력 변경
+        if (ans.loan_type === '기금') {
+            const commercialLimit = calculateCommercialLimitOnly(currentTerm);
+            html += `
+                    <div style="font-size:12px; color:var(--text-desc);">
+                        (시중은행 대출 기준 약 ${commercialLimit.toFixed(1)}억원 이내)
+                    </div>
+                </div>
+            `;
+        } else {
+            html += `
                     <div style="font-size:12px; color:var(--text-desc);">
                         (주택 규제구간 한도, LTV 비율, DSR 상한선을 종합 연산한 종합 최종 스펙)
                     </div>
                 </div>
-        `;
+            `;
+        }
 
         if (ans.loan_type === '시중') {
             html += `
@@ -843,6 +890,12 @@
             </div>
         `;
 
+        // 타기관 대출 표기를 위한 문자열 생성
+        let loanKindDesc = [];
+        if (ans.generalLoanAmt > 0) loanKindDesc.push("일반대출");
+        if (ans.minusLoanAmt > 0) loanKindDesc.push("마이너스통장(5년 균등 규정산입)");
+        let finalLoanKindDesc = loanKindDesc.length > 0 ? loanKindDesc.join(" + ") : "없음";
+
         html += `
             <div class="result-sub-card">
                 <div style="font-size:14px; font-weight:bold; color:#2d3748; margin-bottom:8px; border-bottom:1px solid #edf2f7; padding-bottom:4px;">📊 대출 규제 비율 및 핵심 지표 리포트</div>
@@ -851,7 +904,7 @@
                     <div style="display:flex; justify-content:space-between;"><span>• 가이드 DTI 비율</span><span>60% 이내 충족</span></div>
                     <div style="display:flex; justify-content:space-between;"><span>• 규제 기준 DSR 비율</span><span style="color:#2b6cb0; font-weight:bold;">40.0% 상한 필터 적용</span></div>
                     <div style="display:flex; justify-content:space-between;"><span>• 최종 연산 적용 만기</span><span style="color:#2f855a; font-weight:bold;">${currentTerm}년 상환 설정</span></div>
-                    <div style="display:flex; justify-content:space-between;"><span>• 타기관 대출 반영 방식</span><span>${ans.loan_kind} ${ans.loan_kind === '마이너스통장' ? '(5년 균등 규정산입)' : ''}</span></div>
+                    <div style="display:flex; justify-content:space-between;"><span>• 타기관 대출 반영 방식</span><span>${finalLoanKindDesc}</span></div>
                 </div>
             </div>
         `;
@@ -881,7 +934,7 @@
             html += `</div>`;
         }
 
-        const monthlyExisting = (surveyData.calculated.displayExistingAnnualRepayment / 12) / 10000; // 수정한 변수 적용
+        const monthlyExisting = (surveyData.calculated.displayExistingAnnualRepayment / 12) / 10000; 
         const monthlyNew = (bestProd.annualRepayment / 12) / 10000;
         const totalMonthly = monthlyExisting + monthlyNew;
 
@@ -914,21 +967,6 @@
                     └ 신규 주담대 원리금 매월 : <span style="color:#2f855a; font-weight:bold;">약 ${monthlyNew.toFixed(0)}만 원</span> <span style="font-size:11px; color:#718096;">(${currentTerm}년 만기 기준)</span>
                 </div>
             </div>
-        `;
-
-        const neededSelfFunds = Math.max(0, ans.price - bestProd.finalLimit억원);
-        html += `
-            <div class="result-sub-card">
-                <div style="font-size:14px; font-weight:bold; color:#2d3748; margin-bottom:4px;">
-                    💰 추가 조달 필요 자금 산정
-                </div>
-                <div style="font-size:16px; font-weight:700;">
-                    필요한 자기자금(준비금) 규모 : <span style="color:#e53e3e;">약 ${neededSelfFunds.toFixed(1)}억 원</span>
-                </div>
-                <div style="font-size:11px; color:var(--text-desc); margin-top:2px;">
-                    (목표 주택가격 ${ans.price.toFixed(1)}억 원 - 대출 가용 금액 한도값 차감)
-                </div>
-            </div>
             <div class="text-info-card">
                 ※ 위의 대출 계산 결과는 가용 데이터 기반 시뮬레이션 수치이므로 가산 금리 수취 조건 및 우대 조건 충족 여부에 따라 실제 시중 창구 심사 결과와 소폭 다를 수 있습니다.
             </div>
@@ -940,7 +978,6 @@
     function convertToCommercialFlow() {
         surveyData.answers.loan_type = '시중';
         
-        // 라디오 UI도 동기화 변경
         const typeRadios = document.getElementsByName('loan_type');
         for (let r of typeRadios) {
             if (r.value === '시중') r.checked = true;
@@ -950,7 +987,6 @@
     }
 
     function runAnalysis() {
-        // 결과창 및 내부 엘리먼트 초기화 (3번 보완사항)
         const resultSection = document.getElementById('result-section');
         const outputDiv = document.getElementById('calculator-output');
         outputDiv.innerHTML = '';
@@ -958,12 +994,13 @@
 
         const ans = surveyData.answers;
 
-        // 보유대출 미입력 자동화 처리 (4번 보완사항)
-        if (ans.other_amt === null) ans.other_amt = 0;
-        if (ans.other_rate === null) ans.other_rate = 0;
-        if (ans.other_term === null) ans.other_term = 0;
+        // 공란 데이터 기본값 분기 최적화 (0 처리)
+        if (ans.generalLoanAmt === null) ans.generalLoanAmt = 0;
+        if (ans.generalLoanRate === null) ans.generalLoanRate = 0;
+        if (ans.generalLoanTerm === null) ans.generalLoanTerm = 0;
+        if (ans.minusLoanAmt === null) ans.minusLoanAmt = 0;
+        if (ans.minusLoanRate === null) ans.minusLoanRate = 0;
 
-        // 내부 수식 처리를 위한 억원 -> 만원 스케일 업 전처리 변수 생성 (5번 보완사항)
         const processedIncome = ans.income * 10000;
         const processedAssets = ans.assets * 10000;
 
@@ -972,32 +1009,30 @@
         }
         const currentTerm = surveyData.calculated.currentSelectedTerm;
 
-        const hasSpouse = (ans.marital_status === '신혼' || ans.marital_status === '기혼');
         const isFirstHome = (ans.home_ownership === '생애최초');
         const isDual = (ans.is_dual_income === '맞벌이');
         const childCount = parseInt(ans.children_count || '0');
         const isReg = (ans.region_type === '규제');
 
+        // 원화 단위 스케일 변환 연산
+        const generalPrincipalInWon = ans.generalLoanAmt * 100000000;
+        const minusPrincipalInWon = ans.minusLoanAmt * 100000000;
+
+        // 1. 일반대출 연 상환액 연산 (DSR 및 실제 월 부담액 동일 적용)
+        let generalAnnualRepayment = calcAnnualRepayment(generalPrincipalInWon, ans.generalLoanRate, ans.generalLoanTerm);
+
+        // 2. 마이너스통장 상환액 연산 분리
+        // [DSR 규정 산입 계산식 원본 유지]
+        let minusDsrAnnualRepayment = (minusPrincipalInWon / 5) + (minusPrincipalInWon * (ans.minusLoanRate / 100));
+        // [화면 표시용 실제 월 이자 기반 연 상환액 변환식]
+        let minusDisplayAnnualRepayment = minusPrincipalInWon * (ans.minusLoanRate / 100);
+
+        // 3. 총합산 대출 데이터 구조체 바인딩
+        surveyData.calculated.existingAnnualRepayment = generalAnnualRepayment + minusDsrAnnualRepayment;
+        surveyData.calculated.displayExistingAnnualRepayment = generalAnnualRepayment + minusDisplayAnnualRepayment;
+
         const userIncomeInWon = processedIncome * 10000; 
-        const existingPrincipalInWon = (ans.other_amt || 0) * 100000000; 
-
-        let existingAnnualRepayment = 0;
-        let displayExistingAnnualRepayment = 0; // 화면 전용 변수 초기화
-
-        if (ans.loan_kind === '마이너스통장') {
-            // [DSR 연산용 기존 식 엄격 유지]
-            existingAnnualRepayment = (existingPrincipalInWon / 5) + (existingPrincipalInWon * ((ans.other_rate || 0) / 100));
-            // [화면 표시용 이자 한정 수식 추가]
-            displayExistingAnnualRepayment = existingPrincipalInWon * ((ans.other_rate || 0) / 100);
-        } else {
-            // 일반 대출은 DSR과 화면 표시용 금액이 동일
-            existingAnnualRepayment = calcAnnualRepayment(existingPrincipalInWon, (ans.other_rate || 0), (ans.other_term || 0));
-            displayExistingAnnualRepayment = existingAnnualRepayment;
-        }
-        surveyData.calculated.existingAnnualRepayment = existingAnnualRepayment;
-        surveyData.calculated.displayExistingAnnualRepayment = displayExistingAnnualRepayment; // 구조체 반영
-
-        const maxAllowedDsrAnnualRepayment = Math.max(0, (userIncomeInWon * 0.4) - existingAnnualRepayment);
+        const maxAllowedDsrAnnualRepayment = Math.max(0, (userIncomeInWon * 0.4) - surveyData.calculated.existingAnnualRepayment);
         
         function getDsrLimit(rate, termYears) {
             const mRate = rate / 12 / 100;
@@ -1152,7 +1187,6 @@
         surveyData.calculated.validProductsList = validProducts;
         renderProductsUI(currentTerm);
 
-        // 결과 영역으로 부드럽게 스크롤 이동 (2번 보완사항)
         resultSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
 </script>
